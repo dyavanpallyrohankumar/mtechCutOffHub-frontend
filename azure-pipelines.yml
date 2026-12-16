@@ -21,7 +21,7 @@ steps:
     git fetch origin '+refs/heads/*:refs/heads/*' --prune
     git fetch origin --tags
 
-    git remote add github https://x-access-token:$(Github)@github.com/dyavanpallyrohankumar/mtechCutOffHub-frontend.git
+    git remote add github https://x-access-token:$(GITHUB_TOKEN)@github.com/dyavanpallyrohankumar/mtechCutOffHub-frontend.git
     git push --prune github '+refs/heads/*:refs/heads/*'
     git push --prune github '+refs/tags/*:refs/tags/*'
   displayName: 'Sync all branches and tags to Git'
