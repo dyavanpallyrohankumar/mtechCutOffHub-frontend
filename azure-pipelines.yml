@@ -1,0 +1,27 @@
+# Starter pipeline
+# Start with a minimal pipeline that you can customize to build and deploy your code.
+# Add steps that build, run tests, deploy, and more:
+# https://aka.ms/yaml
+
+trigger:
+  branches:
+    include:
+      - '*'
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- checkout: self
+  fetchDepth: 0
+  persistCredentials: true
+
+
+- script: |
+    git fetch origin '+refs/heads/*:refs/heads/*' --prune
+    git fetch origin --tags
+
+    git remote add github https://x-access-token:$(Github)@github.com/dyavanpallyrohankumar/mtechCutOffHub-frontend.git
+    git push --prune github '+refs/heads/*:refs/heads/*'
+    git push --prune github '+refs/tags/*:refs/tags/*'
+  displayName: 'Sync all branches and tags to Git'
