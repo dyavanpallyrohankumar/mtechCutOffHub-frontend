@@ -1,11 +1,4 @@
-# Starter pipeline
-# Start with a minimal pipeline that you can customize to build and deploy your code.
-# Add steps that build, run tests, deploy, and more:
-# https://aka.ms/yaml
- # git fetch origin '+refs/heads/*:refs/heads/*' --prune
-    # git fetch origin --tags
-    #    git push --prune github '+refs/heads/*:refs/heads/*'
-    # git push --prune github '+refs/tags/*:refs/tags/*'
+
 trigger:
   branches:
     include:
@@ -17,17 +10,44 @@ pool:
   vmImage: ubuntu-latest
 
 steps:
-- checkout: self
-  fetchDepth: 0
-  persistCredentials: true
+  - checkout: self
+    fetchDepth: 0
+    persistCredentials: true
 
+  - script: |
+      set -euo pipefail
 
-- script: |
-    echo "Azure Devops Source: "
-    git remote -v
-   
+      echo "Azure DevOps Source:"
+      git remote -v
 
-    git remote add github https://x-access-token:$(GITHUB_TOKEN)@github.com/dyavanpallyrohankumar/mtechCutOffHub-frontend.git
-    git push github --all
-    git push github --tags
-  displayName: 'Sync all branches and tags to Git'
+      echo "Configuring GitHub authentication..."
+
+      AUTH=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+
+      echo "Adding GitHub remote..."
+
+      git remote add github \
+        https://github.com/dyavanpallyrohankumar/mtechCutOffHub-frontend.git
+
+      echo "Fetching all Azure DevOps branches and tags..."
+
+      git fetch origin '+refs/heads/*:refs/remotes/origin/*' --prune
+      git fetch origin --tags
+
+      echo "Pushing all branches to GitHub..."
+
+      git \
+        -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" \
+        push --prune github '+refs/remotes/origin/*:refs/heads/*'
+
+      echo "Pushing all tags to GitHub..."
+
+      git \
+        -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" \
+        push --prune github '+refs/tags/*:refs/tags/*'
+
+      echo "GitHub synchronization completed successfully."
+
+    displayName: 'Sync all branches and tags to GitHub'
+    env:
+      GITHUB_TOKEN: $(GITHUB_TOKEN)
