@@ -26,12 +26,22 @@ export const collegeApi = {
 
   /* ---------------- Admin APIs ---------------- */
 
-  // create: (data: Partial<College>) =>
-  //   axiosInstance.post("/api/admin/colleges/admin", data),
+  getAdminColleges: (params: {
+    keyword?: string;
+    page?: number;
+    size?: number;
+    sort?: string;
+  }) =>
+    axiosInstance.get<PageResponse<CollegeDetails>>("/api/admin/colleges", {
+      params,
+    }),
 
-  // update: (data: Partial<College>) =>
-  //   axiosInstance.put("/api/admin/colleges/admin", data),
+  create: (data: Partial<CollegeDetails>) =>
+    axiosInstance.post("/api/admin/colleges", data),
 
-  // delete: (collegeCode: string) =>
-  //   axiosInstance.delete(`/api/admin/colleges/admin/${collegeCode}`),
+  update: (data: Partial<CollegeDetails>) =>
+    axiosInstance.put("/api/admin/colleges", data),
+
+  delete: (collegeCode: string) =>
+    axiosInstance.delete(`/api/admin/colleges/${collegeCode}`),
 };

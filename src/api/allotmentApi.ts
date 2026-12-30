@@ -1,4 +1,7 @@
 import axiosInstance from "./axiosInstance";
+import { PageResponse } from "@/types/college";
+
+type PageParams = { page?: number; size?: number };
 
 export interface Allotment {
   id: number;
@@ -20,16 +23,32 @@ export const allotmentApi = {
   create: (data: Partial<Allotment>) =>
     axiosInstance.post("/api/admin/allotments", data),
 
+  getAll: (params?: PageParams) =>
+    axiosInstance.get<PageResponse<Allotment>>("/api/admin/allotments", {
+      params,
+    }),
 
-  getAll: () =>
-    axiosInstance.get("/api/admin/allotments"),
+  getByCollege: (collegeCode: string, params?: PageParams) =>
+    axiosInstance.get<PageResponse<Allotment>>(
+      `/api/admin/allotments/college/${collegeCode}`,
+      { params },
+    ),
 
-  getByCollege: (collegeId: number, params?: { page?: number; size?: number }) =>
-    axiosInstance.get(`/api/admin/allotments/college/${collegeId}`, { params }),
+  getByBranch: (collegeProgramCode: string, params?: PageParams) =>
+    axiosInstance.get<PageResponse<Allotment>>(
+      `/api/admin/allotments/branch/${collegeProgramCode}`,
+      { params },
+    ),
 
-  getByBranch: (branchCode: string, params?: { page?: number; size?: number }) =>
-    axiosInstance.get(`/api/admin/allotments/branch/${branchCode}`, { params }),
-
+  getByCollegeAndBranch: (
+    collegeCode: string,
+    collegeProgramCode: string,
+    params?: PageParams,
+  ) =>
+    axiosInstance.get<PageResponse<Allotment>>(
+      `/api/admin/allotments/college/${collegeCode}/branch/${collegeProgramCode}`,
+      { params },
+    ),
 
   uploadCsv: (formData: FormData) =>
     axiosInstance.post(
