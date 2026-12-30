@@ -1,7 +1,10 @@
 import { useEffect, useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Hash, Search } from "lucide-react";
-import { branchApi, BranchSummary } from "@/api/branchApi";
+import { stateApi } from "@/api/stateApi";
+import { programApi } from "@/api/programApi";
+import { ExamSummary } from "@/types/exam";
+import { CourseSummary } from "@/types/program";
 
 /* ---------- palettes ---------- */
 
@@ -49,47 +52,60 @@ function branchEmoji(name: string) {
 
 /* ---------- demo fallback ---------- */
 
-const demoBranches: BranchSummary[] = [
-  {
-    branchName: "Computer Science Engineering",
-    branchCode: "CSE",
-    count: 245,
-    colleges: [],
-  },
-  {
-    branchName: "Artificial Intelligence",
-    branchCode: "AI",
-    count: 190,
-    colleges: [],
-  },
-  { branchName: "Data Science", branchCode: "DS", count: 170, colleges: [] },
-  {
-    branchName: "Electronics & Communication",
-    branchCode: "ECE",
-    count: 210,
-    colleges: [],
-  },
-  { branchName: "VLSI Design", branchCode: "VLSI", count: 98, colleges: [] },
-];
-
-/* ---------- component ---------- */
-
 const BranchesExplorerPage = () => {
-  const [branches, setBranches] = useState<BranchSummary[]>([]);
+  const navigate = useNavigate();
+
+  const [exams, setExams] = useState<ExamSummary[]>([]);
+  const [selectedExam, setSelectedExam] = useState<ExamSummary | null>(null);
+  const [branches, setBranches] = useState<CourseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    branchApi
-      .getAllBranches()
-      .then((res) => {
-        setBranches(res.data?.length ? res.data : demoBranches);
-      })
-      .catch(() => {
-        setBranches(demoBranches);
-      })
+    const stateCode = sessionStorage.getItem("stateCode");
+
+    if (!stateCode) {
+      alert("Please select a state first.");
+      navigate("/states");
+      return;
+    }
+
+    stateApi
+      .getExams(stateCode)
+      .then((res) => setExams(res.data))
+      .catch((err) => console.error("Failed to fetch exams", err))
       .finally(() => setLoading(false));
-  }, []);
+  }, [navigate]);
+
+  const handleSelectExam = (exam: ExamSummary) => {
+    setSelectedExam(exam);
+    setSearch("");
+    setBranches([]);
+    setLoading(true);
+
+    programApi
+      .getCourses(exam.examCode)
+      .then((res) => setBranches(res.data))
+      .catch((err) => console.error("Failed to fetch branches", err))
+      .finally(() => setLoading(false));
+  };
+
+  const handleBack = () => {
+    setSelectedExam(null);
+    setSearch("");
+    setBranches([]);
+  };
+
+  const filteredExams = useMemo(() => {
+    const q = search.toLowerCase();
+
+    return exams.filter(
+      (e) =>
+        !q ||
+        e.examName.toLowerCase().includes(q) ||
+        e.examCode.toLowerCase().includes(q),
+    );
+  }, [exams, search]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
@@ -97,8 +113,8 @@ const BranchesExplorerPage = () => {
     return branches.filter(
       (b) =>
         !q ||
-        b.branchName.toLowerCase().includes(q) ||
-        b.branchCode.toLowerCase().includes(q),
+        b.courseName.toLowerCase().includes(q) ||
+        b.courseCode.toLowerCase().includes(q),
     );
   }, [branches, search]);
 
@@ -452,14 +468,35 @@ color:var(--bp-text2)
         <div className="bp-blob bp-blob-3" />
 
         <div className="bp-inner">
-          <Link to="/colleges" className="bp-back">
-            <ArrowLeft size={13} /> Back to Colleges
-          </Link>
+          {selectedExam ? (
+            <button
+              type="button"
+              onClick={handleBack}
+              className="bp-back"
+              style={{ cursor: "pointer" }}
+            >
+              <ArrowLeft size={13} /> Back to Exams
+            </button>
+          ) : (
+            <Link to="/colleges" className="bp-back">
+              <ArrowLeft size={13} /> Back to Colleges
+            </Link>
+          )}
 
           <div className="bp-section-head">
-            <div className="bp-section-eyebrow">Programs</div>
+            <div className="bp-section-eyebrow">
+              {selectedExam ? selectedExam.examCode : "Select Exam"}
+            </div>
             <h2 className="bp-section-title">
-              Explore <span>MTech Branches</span>
+              {selectedExam ? (
+                <>
+                  Branches in <span>{selectedExam.examName}</span>
+                </>
+              ) : (
+                <>
+                  Explore <span>Branches by Exam</span>
+                </>
+              )}
             </h2>
           </div>
 
@@ -471,7 +508,9 @@ color:var(--bp-text2)
 
               <input
                 className="bp-search"
-                placeholder="Search branches..."
+                placeholder={
+                  selectedExam ? "Search branches..." : "Search exams..."
+                }
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -479,7 +518,9 @@ color:var(--bp-text2)
 
             {!loading && (
               <div className="bp-count-badge">
-                {filtered.length} Branch{filtered.length !== 1 ? "es" : ""}
+                {selectedExam
+                  ? `${filtered.length} Branch${filtered.length !== 1 ? "es" : ""}`
+                  : `${filteredExams.length} Exam${filteredExams.length !== 1 ? "s" : ""}`}
               </div>
             )}
           </div>
@@ -487,13 +528,58 @@ color:var(--bp-text2)
           {/* grid */}
 
           <div className="bp-grid">
-            {filtered.map((branch, i) => {
+            {!selectedExam &&
+              filteredExams.map((exam, i) => {
+                const p = BRANCH_PALETTES[i % BRANCH_PALETTES.length];
+
+                return (
+                  <div
+                    key={exam.id}
+                    className="bp-branch-card"
+                    style={
+                      {
+                        "--c-from": p.from,
+                        "--c-to": p.to,
+                        "--c-light": p.light,
+                        "--c-glow": p.glow,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <div className="bp-card-strip" />
+                    <div className="bp-card-blob" />
+
+                    <div className="bp-emoji-wrap">🎓</div>
+
+                    <div className="bp-branch-name">{exam.examName}</div>
+
+                    <div className="bp-branch-code">
+                      <Hash size={9} />
+                      {exam.examCode}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="bp-cutoff-btn"
+                      style={{ border: "none", cursor: "pointer" }}
+                      onClick={() => handleSelectExam(exam)}
+                    >
+                      <span>View Branches</span>
+
+                      <div className="bp-cutoff-btn-arrow">
+                        <ArrowRight size={13} />
+                      </div>
+                    </button>
+                  </div>
+                );
+              })}
+
+            {selectedExam &&
+              filtered.map((branch, i) => {
               const p = BRANCH_PALETTES[i % BRANCH_PALETTES.length];
 
               return (
-                <Link
-                  key={branch.branchCode}
-                  to={`/branches/${branch.branchCode}`}
+                <div
+                  key={branch.courseCode}
                   className="bp-branch-card"
                   style={
                     {
@@ -508,27 +594,27 @@ color:var(--bp-text2)
                   <div className="bp-card-blob" />
 
                   <div className="bp-emoji-wrap">
-                    {branchEmoji(branch.branchName)}
+                    {branchEmoji(branch.courseName)}
                   </div>
 
-                  <div className="bp-branch-name">{branch.branchName}</div>
+                  <div className="bp-branch-name">{branch.courseName}</div>
 
                   <div className="bp-branch-code">
                     <Hash size={9} />
-                    {branch.branchCode}
+                    {branch.courseCode}
                   </div>
 
                   <Link
-                    to={`/branches/${branch.branchCode}`}
+                    to={`/exams/${selectedExam.examCode}/course/${branch.courseCode}`}
                     className="bp-cutoff-btn"
                   >
-                    <span>View {branch.count} Colleges</span>
+                    <span>View {branch.collegeCount} Colleges</span>
 
                     <div className="bp-cutoff-btn-arrow">
                       <ArrowRight size={13} />
                     </div>
                   </Link>
-                </Link>
+                </div>
               );
             })}
           </div>
