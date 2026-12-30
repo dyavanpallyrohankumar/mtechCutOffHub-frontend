@@ -11,6 +11,8 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { cutoffApi } from "@/api/cutoffApi";
+import { collegeApi } from "@/api/collegeApi";
+import { CollegeDetails } from "@/types/college";
 import GoogleAd from "@/components/GoogleAd";
 import { CutoffData } from "@/types/cutoff";
 
@@ -138,7 +140,20 @@ const CutoffsPage = () => {
   const [sortKey, setSortKey] = useState<keyof CutoffData | null>("year");
   const [sortAsc, setSortAsc] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(true);
+  const [college, setCollege] = useState<CollegeDetails | null>(null);
 
+  useEffect(() => {
+    if (!examCode || !collegeCode) return;
+
+    collegeApi
+      .getCollegeDetails(examCode, collegeCode)
+      .then((res) => setCollege(res.data))
+      .catch((err) => console.error("Failed to fetch college details", err));
+  }, [examCode, collegeCode]);
+
+  const program = college?.programs?.find(
+    (p) => p.collegeProgramCode === programCode,
+  );
   useEffect(() => {
     if (!programCode) return;
 
@@ -680,6 +695,12 @@ const CutoffsPage = () => {
               <h1 className="ct-title">
                 Cutoff <span className="ct-title-hl">Analytics</span>
               </h1>
+              {college && (
+                <p className="ct-sub" style={{ fontWeight: 700 }}>
+                  {college.collegeName}
+                  {program ? ` · ${program.courseName}` : ""}
+                </p>
+              )}
               <p className="ct-sub">
                 Opening &amp; closing ranks · category-wise · phase-wise ·
                 year-wise
@@ -689,6 +710,74 @@ const CutoffsPage = () => {
               <Download size={14} /> Export CSV
             </button>
           </div>
+
+          {/* College & branch info */}
+          {college && (
+            <div
+              style={{
+                background: "var(--ct-card)",
+                border: "1.5px solid var(--ct-border)",
+                borderRadius: 16,
+                padding: "1rem 1.25rem",
+                marginBottom: "1.25rem",
+              }}
+            >
+              <div
+                style={{
+                  fontFamily: "'Fraunces', serif",
+                  fontWeight: 700,
+                  fontSize: "1.15rem",
+                  color: "var(--ct-text)",
+                }}
+              >
+                {college.collegeName}
+              </div>
+              <div
+                style={{
+                  fontSize: ".85rem",
+                  color: "var(--ct-text2)",
+                  marginTop: 4,
+                }}
+              >
+                {[college.city, college.district, college.stateName]
+                  .filter(Boolean)
+                  .join(", ")}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  marginTop: 10,
+                  fontSize: ".78rem",
+                  fontWeight: 700,
+                }}
+              >
+                {[
+                  program && `Branch: ${program.courseName}`,
+                  `Exam: ${examCode}`,
+                  program && `Intake: ${program.intake}`,
+                  program && `Fee: ₹${program.fee?.toLocaleString()}`,
+                  college.collegeType,
+                  college.affiliatedUniversity,
+                ]
+                  .filter(Boolean)
+                  .map((t) => (
+                    <span
+                      key={String(t)}
+                      style={{
+                        padding: "4px 10px",
+                        borderRadius: 8,
+                        background: "var(--ct-surface)",
+                        color: "var(--ct-primary)",
+                      }}
+                    >
+                      {t}
+                    </span>
+                  ))}
+              </div>
+            </div>
+          )}
 
           {/* Stat cards */}
           <div className="ct-stats">
