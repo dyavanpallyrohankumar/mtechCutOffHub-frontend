@@ -6,6 +6,7 @@ import {
   Mail,
   Lock,
   ArrowRight,
+  ArrowLeft,
   Smartphone,
 } from "lucide-react";
 
@@ -170,6 +171,16 @@ const AdminLoginPage = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-background">
+      <button
+        type="button"
+        onClick={() =>
+          window.history.length > 1 ? navigate(-1) : navigate("/")
+        }
+        className="absolute top-4 left-4 z-10 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back
+      </button>
       {/* Background glow */}
 
       <div

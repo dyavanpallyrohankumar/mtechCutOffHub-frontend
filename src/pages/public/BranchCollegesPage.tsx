@@ -788,10 +788,10 @@ const BranchCollegesPage = () => {
 
                       <div className="cp-card-footer">
                         <Link
-                          to={`/colleges/${c.collegeCode}/branches`}
+                          to={`/exams/${examCode}/colleges/${c.collegeCode}/programs/${c.collegeCode}-${examCode}-${courseCode}/cutoffs`}
                           className="cp-btn"
                         >
-                          <span>View Branches</span>
+                          <span>View Cutoff</span>
 
                           <span className="cp-btn-icon">
                             <ArrowRight size={13} />

@@ -53,6 +53,11 @@ const dataLinks: SidebarLink[] = [
     icon: Building2,
   },
   {
+    label: "Exams",
+    path: "/admin/exams",
+    icon: GraduationCap,
+  },
+  {
     label: "Branches",
     path: "/admin/branches",
     icon: GitBranch,
