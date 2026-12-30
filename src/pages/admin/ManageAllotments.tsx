@@ -1,207 +1,298 @@
-// import { useState, useEffect } from "react";
-// import { Search, Upload } from "lucide-react";
-// import { toast } from "sonner";
-// import { allotmentApi, Allotment } from "@/api/allotmentApi";
-// import EmptyState from "@/components/EmptyState";
+import { useEffect, useState, useCallback } from "react";
+import { Plus, X, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { allotmentApi, Allotment } from "@/api/allotmentApi";
 
+const PAGE_SIZE = 50;
 
+const inputCls =
+  "w-full px-3 py-2 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50";
 
+const FORM_FIELDS: {
+  name: keyof Allotment;
+  label: string;
+  type?: string;
+  required?: boolean;
+}[] = [
+  { name: "studentName", label: "Student Name", required: true },
+  { name: "exam", label: "Exam", required: true },
+  { name: "collegeProgramCode", label: "College Program Code", required: true },
+  { name: "rank", label: "Rank", type: "number", required: true },
+  { name: "scoreOrPercentile", label: "Score / Percentile" },
+  { name: "category", label: "Category" },
+  { name: "allotedCategory", label: "Allotted Category" },
+  { name: "gender", label: "Gender" },
+  { name: "region", label: "Region" },
+  { name: "phase", label: "Phase", required: true },
+  { name: "year", label: "Year", type: "number", required: true },
+];
 
+const ManageAllotments = () => {
+  const [allotments, setAllotments] = useState<Allotment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
 
+  const [collegeCode, setCollegeCode] = useState("");
+  const [programCode, setProgramCode] = useState("");
+  const [filters, setFilters] = useState({ college: "", program: "" });
 
-// const ManageAllotments = () => {
-//   const [allotments, setAllotments] = useState<Allotment[]>([]);
-//   const [loading, setLoading] = useState(true);
-//   const [search, setSearch] = useState("");
-//   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-//   const [uploading, setUploading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-//   /* ================= FETCH DATA ================= */
+  const { register, handleSubmit, reset } = useForm<Partial<Allotment>>();
 
-//   useEffect(() => {
-//     const fetchAllotments = async () => {
-//       try {
-//         const res = await allotmentApi.getAll();
-//         setAllotments(res.data);
-//       } catch {
-//         toast.error("Failed to load allotments");
-//       } finally {
-//         setLoading(false);
-//       }
-//     };
+  const fetchAllotments = useCallback(async () => {
+    const { college, program } = filters;
+    const params = { page, size: PAGE_SIZE };
 
-//     fetchAllotments();
-//   }, []);
+    try {
+      setLoading(true);
+      const res =
+        college && program
+          ? await allotmentApi.getByCollegeAndBranch(college, program, params)
+          : college
+            ? await allotmentApi.getByCollege(college, params)
+            : program
+              ? await allotmentApi.getByBranch(program, params)
+              : await allotmentApi.getAll(params);
 
-//   /* ================= CSV UPLOAD ================= */
+      setAllotments(res.data.content ?? []);
+      setTotalPages(Math.max(1, res.data.totalPages ?? 1));
+      setTotalElements(res.data.totalElements ?? 0);
+    } catch (err: any) {
+      setAllotments([]);
+      setTotalPages(1);
+      setTotalElements(0);
+      toast.error(err?.response?.data?.message || "Failed to load allotments");
+    } finally {
+      setLoading(false);
+    }
+  }, [filters, page]);
 
+  useEffect(() => {
+    fetchAllotments();
+  }, [fetchAllotments]);
 
+  const applyFilters = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPage(0);
+    setFilters({ college: collegeCode.trim(), program: programCode.trim() });
+  };
 
+  const clearFilters = () => {
+    setCollegeCode("");
+    setProgramCode("");
+    setPage(0);
+    setFilters({ college: "", program: "" });
+  };
 
+  const onSubmit = async (data: Partial<Allotment>) => {
+    const payload: Partial<Allotment> = {
+      ...data,
+      rank: Number(data.rank),
+      year: Number(data.year),
+    };
 
+    try {
+      setSaving(true);
+      await allotmentApi.create(payload);
+      toast.success("Allotment added");
+      setModalOpen(false);
+      fetchAllotments();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Operation failed");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-//   const handleUpload = async () => {
-//     if (!selectedFile) {
-//       toast.error("Please select a CSV file");
-//       return;
-//     }
+  const hasFilters = !!(filters.college || filters.program);
 
-//     const formData = new FormData();
-//     formData.append("file", selectedFile);
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h1 className="text-2xl font-bold text-foreground">Manage Allotments</h1>
+        <button
+          onClick={() => {
+            reset({});
+            setModalOpen(true);
+          }}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg btn-gradient text-sm"
+        >
+          <Plus className="w-4 h-4" /> Add Allotment
+        </button>
+      </div>
 
-//     try {
-//       setUploading(true);
+      <form
+        onSubmit={applyFilters}
+        className="flex flex-wrap items-center gap-3"
+      >
+        <input
+          value={collegeCode}
+          onChange={(e) => setCollegeCode(e.target.value)}
+          placeholder="College code"
+          className={`${inputCls} max-w-[200px]`}
+        />
+        <input
+          value={programCode}
+          onChange={(e) => setProgramCode(e.target.value)}
+          placeholder="College program code"
+          className={`${inputCls} max-w-[260px]`}
+        />
+        <button
+          type="submit"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground text-sm font-medium hover:bg-muted transition-colors"
+        >
+          <Search className="w-4 h-4" /> Filter
+        </button>
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="text-sm text-muted-foreground hover:text-foreground"
+          >
+            Clear
+          </button>
+        )}
+      </form>
 
-//       const res = await allotmentApi.uploadCsv(formData);
+      <div className="glass-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border/50">
+                {[
+                  "Student",
+                  "Rank",
+                  "Score",
+                  "Exam",
+                  "Year",
+                  "Phase",
+                  "Program Code",
+                  "Category",
+                  "Allotted",
+                ].map((h) => (
+                  <th
+                    key={h}
+                    className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase"
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
+                    Loading...
+                  </td>
+                </tr>
+              ) : allotments.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
+                    No allotments found
+                  </td>
+                </tr>
+              ) : (
+                allotments.map((a, i) => (
+                  <tr
+                    key={a.id ?? `${a.studentName}-${a.collegeProgramCode}-${i}`}
+                    className="border-b border-border/30 hover:bg-muted/30 transition-colors"
+                  >
+                    <td className="px-4 py-3 text-foreground">{a.studentName}</td>
+                    <td className="px-4 py-3 font-mono text-foreground">{a.rank}</td>
+                    <td className="px-4 py-3 font-mono text-accent">{a.scoreOrPercentile}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{a.exam}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{a.year}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{a.phase}</td>
+                    <td className="px-4 py-3 font-mono text-foreground">{a.collegeProgramCode}</td>
+                    <td className="px-4 py-3">
+                      <span className="px-2 py-0.5 rounded-md bg-accent/10 text-accent text-xs font-medium">
+                        {a.category}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{a.allotedCategory}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
-//       toast.success(
-//         `Saved: ${res.data.saved} | Failed: ${res.data.failed}`
-//       );
+        <div className="flex items-center justify-between px-4 py-3 border-t border-border/50 text-xs text-muted-foreground">
+          <span>{totalElements} allotments</span>
+          <div className="flex items-center gap-2">
+            <button
+              disabled={page === 0}
+              onClick={() => setPage(page - 1)}
+              className="p-1.5 rounded-md hover:bg-muted disabled:opacity-40"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span>
+              Page {page + 1} of {totalPages}
+            </span>
+            <button
+              disabled={page + 1 >= totalPages}
+              onClick={() => setPage(page + 1)}
+              className="p-1.5 rounded-md hover:bg-muted disabled:opacity-40"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
 
-//       // Refresh table after upload
-//       const refreshed = await allotmentApi.getAll();
-//       setAllotments(refreshed.data);
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-sm"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="glass-card p-6 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto animate-fade-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-foreground">Add Allotment</h2>
+              <button
+                onClick={() => setModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {FORM_FIELDS.map((f) => (
+                  <div key={f.name}>
+                    <label className="text-xs font-medium text-muted-foreground mb-1 block">
+                      {f.label}
+                    </label>
+                    <input
+                      type={f.type ?? "text"}
+                      {...register(f.name as any, { required: f.required })}
+                      className={inputCls}
+                    />
+                  </div>
+                ))}
+              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full py-2.5 rounded-lg btn-gradient text-sm mt-2 disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Create"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
-//       setSelectedFile(null);
-//     } catch {
-//       toast.error("Upload failed");
-//     } finally {
-//       setUploading(false);
-//     }
-//   };
-
-//   /* ================= SEARCH FILTER ================= */
-
-//   const filtered = allotments.filter((a) =>
-//     a.studentName.toLowerCase().includes(search.toLowerCase()) ||
-//     a.collegeProgramCode.toLowerCase().includes(search.toLowerCase()) ||
-//     a.exam.toLowerCase().includes(search.toLowerCase())
-//   );
-
-//   /* ================= RENDER ================= */
-
-//   if (loading) {
-//     return <div className="text-muted-foreground">Loading allotments...</div>;
-//   }
-
-//   return (
-//     <div className="space-y-6">
-
-//       {/* Header */}
-//       <div className="flex flex-wrap gap-3 justify-between items-center">
-//         <h1 className="text-2xl font-bold text-foreground">
-//           Manage Allotments
-//         </h1>
-
-//         <div className="flex gap-3">
-//           {/* CSV Upload */}
-//           <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground text-sm cursor-pointer hover:bg-muted transition-colors">
-//             <Upload className="w-4 h-4" />
-//             Choose CSV
-//             <input
-//               type="file"
-//               accept=".csv"
-//               hidden
-//               onChange={(e) =>
-//                 setSelectedFile(e.target.files?.[0] || null)
-//               }
-//             />
-//           </label>
-
-//           <button
-//             onClick={handleUpload}
-//             disabled={uploading}
-//             className="px-4 py-2 rounded-lg btn-gradient text-sm disabled:opacity-50"
-//           >
-//             {uploading ? "Uploading..." : "Upload"}
-//           </button>
-//         </div>
-//       </div>
-
-//       {/* File Name */}
-//       {selectedFile && (
-//         <div className="text-sm text-muted-foreground">
-//           Selected: {selectedFile.name}
-//         </div>
-//       )}
-
-//       {/* Search */}
-//       <div className="relative max-w-sm">
-//         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-//         <input
-//           type="text"
-//           placeholder="Search by name, program, or exam..."
-//           value={search}
-//           onChange={(e) => setSearch(e.target.value)}
-//           className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-card border border-border text-sm"
-//         />
-//       </div>
-
-//       {/* Table */}
-//       {filtered.length === 0 ? (
-//         <EmptyState title="No allotments found" />
-//       ) : (
-//         <div className="glass-card overflow-x-auto">
-//           <table className="w-full text-sm">
-//             <thead>
-//               <tr className="border-b border-border/50">
-//                 {[
-//                   "Student",
-//                   "Rank",
-//                   "Score",
-//                   "Exam",
-//                   "Year",
-//                   "Phase",
-//                   "Program Code",
-//                   "Allotted Category",
-//                 ].map((h) => (
-//                   <th
-//                     key={h}
-//                     className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase"
-//                   >
-//                     {h}
-//                   </th>
-//                 ))}
-//               </tr>
-//             </thead>
-//             <tbody>
-//               {filtered.map((a) => (
-//                 <tr
-//                   key={a.id}
-//                   className="border-b border-border/30 hover:bg-muted/30 transition-colors"
-//                 >
-//                   <td className="px-4 py-3 font-medium">
-//                     {a.studentName}
-//                   </td>
-//                   <td className="px-4 py-3 font-mono">
-//                     {a.rank}
-//                   </td>
-//                   <td className="px-4 py-3 font-mono text-accent">
-//                     {a.scoreOrPercentile}
-//                   </td>
-//                   <td className="px-4 py-3">
-//                     {a.exam}
-//                   </td>
-//                   <td className="px-4 py-3">
-//                     {a.year}
-//                   </td>
-//                   <td className="px-4 py-3">
-//                     {a.phase}
-//                   </td>
-//                   <td className="px-4 py-3 font-mono">
-//                     {a.collegeProgramCode}
-//                   </td>
-//                   <td className="px-4 py-3">
-//                     {a.allotedCategory}
-//                   </td>
-//                 </tr>
-//               ))}
-//             </tbody>
-//           </table>
-//         </div>
-//       )}
-//     </div>
-//   );
-// };
-
-// export default ManageAllotments;
+export default ManageAllotments;
